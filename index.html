@@ -151,8 +151,8 @@
           <a id="modal-open-drive" href="#" target="_blank" rel="noopener" class="hidden text-xs uppercase tracking-widest text-emeraldRich hover:text-emeraldDeep px-2 py-1">Open in Drive</a>
           <a id="modal-download" href="#" class="hidden text-xs uppercase tracking-widest text-emeraldRich hover:text-emeraldDeep px-2 py-1">Download</a>
           <button onclick="closeModal()" class="text-xs uppercase tracking-widest text-stone-500 hover:text-emeraldDeep px-2 py-1">
-          Close
-        </button>
+            Close
+          </button>
         </div>
       </div>
       <div class="aspect-video bg-black w-full">
@@ -191,7 +191,7 @@
   </footer>
 
   <script>
-   const SUPABASE_URL = 'https://otquwvxubavdwdccpjhp.supabase.co';
+    const SUPABASE_URL = 'https://otquwvxubavdwdccpjhp.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_avfZHq77JKMhnH5RjBL3Zg_FahM4i2p';
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -431,53 +431,60 @@
 
     // ---------- Background music ----------
     const MUSIC_OFF_KEY = 'rc_wedding_vault_music_off';
-    const MUSIC_VOLUME = 0.18;        // normal background level
-    const MUSIC_DUCK_VOLUME = 0.06;
-    const MUSIC_DUCK_VOLUME_IOS = 0.015; // much quieter under videos on iPhone (raise slightly if it's too quiet)   // quieter level while a greeting video plays
-    let fadeTimer = null;
+    const MUSIC_VOLUME = 0.18;           // normal background level
+    const MUSIC_DUCK_VOLUME = 0.04;      // quieter level while a greeting video plays
+    const MUSIC_DUCK_VOLUME_IOS = 0.015; // extra quiet under videos on iPhone
 
-    // iPhones ignore audio.volume, so there we route the music through a Web Audio gain node instead
-    const volumeIsSettable = (() => { const t = new Audio(); t.volume = 0.5; return t.volume === 0.5; })();
-    let audioCtx = null, gainNode = null;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
+    const bgMusic = document.getElementById('bg-music');
+    let audioCtx = null;
+    let gainNode = null;
+    let sourceNode = null;
+    let musicOn = false;
+    let duckActive = false;
+
+    // Always use Web Audio GainNode so volume control works reliably on iPhone/iOS
     function setupGain() {
-      if (volumeIsSettable || gainNode) return;
+      if (gainNode) return;
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       try {
         audioCtx = new AC();
         gainNode = audioCtx.createGain();
-        audioCtx.createMediaElementSource(bgMusic).connect(gainNode);
+        gainNode.gain.value = 0;
+        sourceNode = audioCtx.createMediaElementSource(bgMusic);
+        sourceNode.connect(gainNode);
         gainNode.connect(audioCtx.destination);
-      } catch (_) { gainNode = null; }
-    }
-    function resumeAudioContext() {
-      if (audioCtx && audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
-    }
-    function setMusicLevel(v) {
-      if (gainNode) gainNode.gain.setValueAtTime(v, audioCtx.currentTime);
-      else bgMusic.volume = v;
+      } catch (e) {
+        console.warn('Web Audio setup failed, falling back to element volume:', e);
+        gainNode = null;
+      }
     }
 
-    function fadeMusicTo(target) {
-      clearInterval(fadeTimer);
-      if (gainNode) {
+    function resumeAudioContext() {
+      if (audioCtx && audioCtx.state !== 'running') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function currentTargetLevel() {
+      if (!duckActive) return MUSIC_VOLUME;
+      return isIOS ? MUSIC_DUCK_VOLUME_IOS : MUSIC_DUCK_VOLUME;
+    }
+
+    function fadeMusicTo(target, duration = 0.45) {
+      if (gainNode && audioCtx) {
         resumeAudioContext();
-        gainNode.gain.cancelScheduledValues(audioCtx.currentTime);
-        gainNode.gain.setTargetAtTime(target, audioCtx.currentTime, 0.4);
+        const now = audioCtx.currentTime;
+        gainNode.gain.cancelScheduledValues(now);
+        gainNode.gain.setValueAtTime(gainNode.gain.value, now);
+        gainNode.gain.linearRampToValueAtTime(target, now + duration);
         return;
       }
-      fadeTimer = setInterval(() => {
-        const before = bgMusic.volume;
-        const diff = target - before;
-        if (Math.abs(diff) < 0.01) { bgMusic.volume = target; clearInterval(fadeTimer); return; }
-        bgMusic.volume = Math.max(0, Math.min(1, before + Math.sign(diff) * 0.02));
-        if (bgMusic.volume === before) clearInterval(fadeTimer);
-      }, 60);
+      bgMusic.volume = target;
     }
-    const bgMusic = document.getElementById('bg-music');
-    let musicOn = false;
-    let resumeAfterVideo = false;
 
     function updateMusicIcon() {
       document.getElementById('music-on').classList.toggle('hidden', !musicOn);
@@ -489,12 +496,19 @@
       updateMusicIcon();
       try {
         setupGain();
-        setMusicLevel(0);
         resumeAudioContext();
+        if (gainNode && audioCtx) {
+          gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+        } else {
+          bgMusic.volume = 0;
+        }
         await bgMusic.play();
-        fadeMusicTo(currentTargetLevel());
+        fadeMusicTo(currentTargetLevel(), 0.6);
       } catch (err) {
-        if (err.name !== 'AbortError') { musicOn = false; updateMusicIcon(); }
+        if (err.name !== 'AbortError') {
+          musicOn = false;
+          updateMusicIcon();
+        }
       }
     }
 
@@ -514,11 +528,8 @@
       }
     }
 
-    // Browsers block autoplay, so start softly on the first tap/click/key press
     function autoStartOnFirstTouch() {
-      let off = false;
-      try { off = localStorage.getItem(MUSIC_OFF_KEY) === '1'; } catch (_) {}
-      if (off) return;
+      if (musicIsDisabled()) return;
       const kick = (e) => {
         if (e.target.closest && e.target.closest('#music-btn')) return;
         ['pointerdown', 'keydown'].forEach(t => document.removeEventListener(t, kick));
@@ -527,41 +538,52 @@
       ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, kick));
     }
 
-    // Mobile browsers often pause the background audio when a video starts.
-    // Nudge it back on whenever that happens (as long as the visitor hasn't turned music off).
     function keepMusicPlaying() {
       if (musicIsDisabled()) return;
-      if (!musicOn) { startMusic(); return; }
+      setupGain();
       resumeAudioContext();
-      if (bgMusic.paused) bgMusic.play().catch(() => {});
+      if (!musicOn) {
+        startMusic();
+        return;
+      }
+      if (bgMusic.paused) {
+        bgMusic.play().catch(() => {});
+      }
     }
 
-    // Keep the music going under greeting videos, just quieter
-    let duckActive = false;
-    function currentTargetLevel() {
-      if (!duckActive) return MUSIC_VOLUME;
-      return gainNode ? MUSIC_DUCK_VOLUME_IOS : MUSIC_DUCK_VOLUME;
-    }
     function pauseMusicForVideo() {
       duckActive = true;
-      keepMusicPlaying();            // runs inside the tap, so mobile allows it
-      if (musicOn) fadeMusicTo(currentTargetLevel());
-      // The video starting a moment later can knock the music out or reset it, so re-check and re-apply the low level
-      [400, 1200, 2500, 5000].forEach(ms => setTimeout(() => {
-        if (duckActive) { keepMusicPlaying(); if (musicOn) fadeMusicTo(currentTargetLevel()); }
-      }, ms));
-    }
-    function resumeMusicAfterVideo() {
-      duckActive = false;
+      if (musicIsDisabled()) return;
+
       keepMusicPlaying();
-      if (musicOn) fadeMusicTo(currentTargetLevel());
+      if (musicOn) {
+        fadeMusicTo(currentTargetLevel(), 0.35);
+      }
     }
 
-    // If the OS pauses the music on its own (not via our button), resume it
-    bgMusic.addEventListener('pause', () => {
-      if (musicOn && !musicIsDisabled()) setTimeout(() => { if (musicOn && bgMusic.paused) bgMusic.play().catch(() => {}); }, 250);
+    function resumeMusicAfterVideo() {
+      duckActive = false;
+      if (musicIsDisabled()) return;
+
+      keepMusicPlaying();
+      if (musicOn) {
+        fadeMusicTo(currentTargetLevel(), 0.5);
+      }
+    }
+
+    document.getElementById('modal-video-file').addEventListener('playing', () => {
+      if (musicOn && !musicIsDisabled()) {
+        keepMusicPlaying();
+        fadeMusicTo(currentTargetLevel(), 0.25);
+      }
     });
-    document.getElementById('modal-video-file').addEventListener('playing', () => { keepMusicPlaying(); if (duckActive && musicOn) fadeMusicTo(currentTargetLevel()); });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && musicOn && !musicIsDisabled()) {
+        resumeAudioContext();
+        fadeMusicTo(currentTargetLevel(), 0.25);
+      }
+    });
 
     // ---------- Welcome screen ----------
     const ENTERED_KEY = 'rc_wedding_vault_entered';
@@ -582,14 +604,13 @@
     function enterVault() {
       try { sessionStorage.setItem(ENTERED_KEY, '1'); } catch (_) {}
       hideWelcome(false);
-      if (!musicIsDisabled() && !musicOn) startMusic();   // the tap counts as interaction, so sound is allowed
+      if (!musicIsDisabled() && !musicOn) startMusic();
     }
 
     updateMusicIcon();
     let alreadyEntered = false;
     try { alreadyEntered = sessionStorage.getItem(ENTERED_KEY) === '1'; } catch (_) {}
     if (alreadyEntered) {
-      // Same visit (e.g. page refresh): skip the welcome screen, try music again
       hideWelcome(true);
       autoStartOnFirstTouch();
       if (!musicIsDisabled()) startMusic();
