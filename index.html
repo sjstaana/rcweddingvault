@@ -142,14 +142,15 @@
   <!-- Video Modal -->
   <div id="greeting-modal" class="fixed inset-0 z-50 bg-emerald-950/85 backdrop-blur-sm hidden items-center justify-center p-4">
     <div class="w-full max-w-3xl bg-white rounded-2xl overflow-hidden shadow-2xl border border-emerald-900/15">
-      <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-stone-100">
+      <div class="px-5 py-3.5 flex items-center justify-between border-b border-stone-100">
         <div>
           <p id="modal-group" class="text-[10px] uppercase tracking-[0.2em] text-emeraldRich"></p>
           <h3 id="modal-guest" class="serif text-2xl text-emeraldDeep"></h3>
         </div>
         <div class="flex items-center gap-1">
-          <a id="modal-download" href="#" class="hidden text-xs uppercase tracking-widest text-emeraldRich hover:text-emeraldDeep px-2 py-1 whitespace-nowrap">Download</a>
-          <button onclick="closeModal()" class="text-xs uppercase tracking-widest text-stone-500 hover:text-emeraldDeep px-2 py-1 whitespace-nowrap">
+          <a id="modal-open-drive" href="#" target="_blank" rel="noopener" class="hidden text-xs uppercase tracking-widest text-emeraldRich hover:text-emeraldDeep px-2 py-1">Open in Drive</a>
+          <a id="modal-download" href="#" class="hidden text-xs uppercase tracking-widest text-emeraldRich hover:text-emeraldDeep px-2 py-1">Download</a>
+          <button onclick="closeModal()" class="text-xs uppercase tracking-widest text-stone-500 hover:text-emeraldDeep px-2 py-1">
           Close
         </button>
         </div>
@@ -164,10 +165,6 @@
           allowfullscreen
         ></iframe>
         <video id="modal-video-file" class="w-full h-full hidden" controls playsinline></video>
-      </div>
-      <div id="modal-drive-help" class="hidden px-5 py-3 bg-emeraldSoft text-xs text-emeraldDeep leading-relaxed">
-        Video not showing on your phone?
-        <a id="modal-open-drive" href="#" target="_blank" rel="noopener" class="underline font-medium">Open it in Drive</a>
       </div>
       <div id="modal-note-wrap" class="px-5 py-4 bg-vaultBg text-xs text-stone-600 font-light hidden">
         <span id="modal-note"></span>
@@ -194,8 +191,8 @@
   </footer>
 
   <script>
-      const SUPABASE_URL = 'https://otquwvxubavdwdccpjhp.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_avfZHq77JKMhnH5RjBL3Zg_FahM4i2p'; 
+   const SUPABASE_URL = 'https://otquwvxubavdwdccpjhp.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_avfZHq77JKMhnH5RjBL3Zg_FahM4i2p';
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const WATCHED_STORAGE_KEY = 'rc_wedding_vault_watched_v1';
@@ -379,9 +376,8 @@
     // Download works for uploaded videos and Google Drive files (YouTube/Vimeo can't be downloaded)
     function setupDownload(item) {
       const a = document.getElementById('modal-download');
-      const driveHelp = document.getElementById('modal-drive-help');
       const openDrive = document.getElementById('modal-open-drive');
-      driveHelp.classList.add('hidden');
+      openDrive.classList.add('hidden');
       const url = item.video_embed_url || '';
       const safeName = (item.guest_name || 'greeting').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'greeting';
       let href = '';
@@ -397,7 +393,7 @@
           href = `https://drive.google.com/uc?export=download&id=${drive[1]}`;
           newTab = true;
           openDrive.href = `https://drive.google.com/file/d/${drive[1]}/view`;
-          driveHelp.classList.remove('hidden');
+          openDrive.classList.remove('hidden');
         }
       }
 
