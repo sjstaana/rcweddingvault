@@ -435,14 +435,42 @@
     const MUSIC_DUCK_VOLUME = 0.06;   // quieter level while a greeting video plays
     let fadeTimer = null;
 
+    // iPhones ignore audio.volume, so there we route the music through a Web Audio gain node instead
+    const volumeIsSettable = (() => { const t = new Audio(); t.volume = 0.5; return t.volume === 0.5; })();
+    let audioCtx = null, gainNode = null;
+
+    function setupGain() {
+      if (volumeIsSettable || gainNode) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try {
+        audioCtx = new AC();
+        gainNode = audioCtx.createGain();
+        audioCtx.createMediaElementSource(bgMusic).connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+      } catch (_) { gainNode = null; }
+    }
+    function resumeAudioContext() {
+      if (audioCtx && audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+    }
+    function setMusicLevel(v) {
+      if (gainNode) gainNode.gain.setValueAtTime(v, audioCtx.currentTime);
+      else bgMusic.volume = v;
+    }
+
     function fadeMusicTo(target) {
       clearInterval(fadeTimer);
+      if (gainNode) {
+        resumeAudioContext();
+        gainNode.gain.cancelScheduledValues(audioCtx.currentTime);
+        gainNode.gain.setTargetAtTime(target, audioCtx.currentTime, 0.4);
+        return;
+      }
       fadeTimer = setInterval(() => {
         const before = bgMusic.volume;
         const diff = target - before;
         if (Math.abs(diff) < 0.01) { bgMusic.volume = target; clearInterval(fadeTimer); return; }
         bgMusic.volume = Math.max(0, Math.min(1, before + Math.sign(diff) * 0.02));
-        // iOS Safari ignores volume changes; stop fading instead of looping forever
         if (bgMusic.volume === before) clearInterval(fadeTimer);
       }, 60);
     }
@@ -459,7 +487,9 @@
       musicOn = true;
       updateMusicIcon();
       try {
-        bgMusic.volume = 0;
+        setupGain();
+        setMusicLevel(0);
+        resumeAudioContext();
         await bgMusic.play();
         fadeMusicTo(MUSIC_VOLUME);
       } catch (err) {
@@ -501,6 +531,7 @@
     function keepMusicPlaying() {
       if (musicIsDisabled()) return;
       if (!musicOn) { startMusic(); return; }
+      resumeAudioContext();
       if (bgMusic.paused) bgMusic.play().catch(() => {});
     }
 
