@@ -1,1 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vault Admin | Renz &amp; Charmae</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Montserrat:wght@300;400;500&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            emeraldDeep: '#064E3B',
+            emeraldRich: '#047857',
+            emeraldSoft: '#ECFDF5',
+            vaultBg: '#F8FAF9',
+            vaultInk: '#102A22',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Montserrat', sans-serif; background-color: #F8FAF9; color: #102A22; }
+    h1, h2, .serif { font-family: 'Cormorant Garamond', serif; }
+  </style>
+</head>
+<body class="antialiased">
 
+  <!-- Simple PIN Gate -->
+  <div id="pin-gate" class="fixed inset-0 z-50 bg-emerald-950/95 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-8 max-w-sm w-full text-center shadow-xl">
+      <img src="RC Monogram (2).jpg" alt="RC Monogram" class="w-16 h-16 rounded-full mx-auto mb-4 object-cover bg-emerald-950" />
+      <h1 class="serif text-3xl text-emeraldDeep mb-1">Vault Admin</h1>
+      <p class="text-xs text-stone-500 mb-5">Enter your studio PIN to manage guest greetings</p>
+      <form id="pin-form" class="space-y-3">
+        <input
+          type="password"
+          id="pin-input"
+          placeholder="Enter PIN"
+          class="w-full text-center tracking-widest border border-emerald-900/20 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-emeraldRich"
+          required
+        />
+        <button type="submit" class="w-full bg-emeraldDeep text-white py-2.5 rounded-lg text-xs uppercase tracking-widest hover:bg-emeraldRich transition">
+          Unlock Admin
+        </button>
+        <p id="pin-error" class="text-xs text-red-600 hidden">Incorrect PIN.</p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Top Bar -->
+  <header class="border-b border-emerald-900/10 bg-white">
+    <div class="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <img src="RC Monogram (2).jpg" alt="RC" class="w-8 h-8 rounded-full object-cover bg-emerald-950" />
+        <span class="serif text-xl text-emeraldDeep font-semibold">Vault Manager</span>
+      </div>
+      <a href="index.html" class="text-xs uppercase tracking-widest text-emeraldRich hover:underline">
+        View Live Vault &rarr;
+      </a>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+    <!-- Add Greeting Form -->
+    <section class="lg:col-span-5 bg-white p-6 rounded-2xl border border-emerald-900/10 shadow-2xs h-fit">
+      <h2 class="serif text-2xl text-emeraldDeep mb-1">Add Guest Greeting</h2>
+      <p class="text-xs text-stone-500 mb-5">Paste a YouTube, Vimeo, or Drive video link.</p>
+
+      <form id="add-form" class="space-y-4">
+        <div>
+          <label class="block text-[11px] uppercase tracking-wider text-stone-600 mb-1">Guest Name(s) *</label>
+          <input type="text" id="guest_name" required placeholder="e.g., Ninong Ben & Ninang Grace" class="w-full border border-stone-300 rounded-lg px-3.5 py-2 text-xs focus:outline-none focus:border-emeraldRich" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] uppercase tracking-wider text-stone-600 mb-1">Group</label>
+            <select id="relation_group" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:border-emeraldRich">
+              <option value="Family">Family</option>
+              <option value="Friends">Friends</option>
+              <option value="Entourage">Entourage</option>
+              <option value="Guests" selected>Guests</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] uppercase tracking-wider text-stone-600 mb-1">Order #</label>
+            <input type="number" id="sort_order" value="0" class="w-full border border-stone-300 rounded-lg px-3.5 py-2 text-xs focus:outline-none focus:border-emeraldRich" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] uppercase tracking-wider text-stone-600 mb-1">Video Link *</label>
+          <input type="url" id="video_url" required placeholder="https://youtu.be/... or Vimeo link" class="w-full border border-stone-300 rounded-lg px-3.5 py-2 text-xs focus:outline-none focus:border-emeraldRich" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] uppercase tracking-wider text-stone-600 mb-1">Custom Cover Image URL (Optional)</label>
+          <input type="url" id="thumbnail_url" placeholder="Auto-filled for YouTube links" class="w-full border border-stone-300 rounded-lg px-3.5 py-2 text-xs focus:outline-none focus:border-emeraldRich" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] uppercase tracking-wider text-stone-600 mb-1">Short Note / Caption (Optional)</label>
+          <textarea id="short_note" rows="2" placeholder="e.g., Recorded right after the ceremony" class="w-full border border-stone-300 rounded-lg px-3.5 py-2 text-xs focus:outline-none focus:border-emeraldRich"></textarea>
+        </div>
+
+        <button type="submit" id="save-btn" class="w-full bg-emeraldDeep text-white py-2.5 rounded-lg text-xs uppercase tracking-widest hover:bg-emeraldRich transition">
+          Add to Vault
+        </button>
+        <p id="form-feedback" class="text-xs text-center hidden"></p>
+      </form>
+    </section>
+
+    <!-- Existing Greetings List -->
+    <section class="lg:col-span-7 bg-white p-6 rounded-2xl border border-emerald-900/10 shadow-2xs">
+      <div class="flex items-center justify-between mb-5">
+        <div>
+          <h2 class="serif text-2xl text-emeraldDeep">Vault Entries</h2>
+          <p class="text-xs text-stone-500">Currently live for Renz &amp; Charmae</p>
+        </div>
+        <span id="total-badge" class="px-3 py-1 rounded-full bg-emeraldSoft text-emeraldDeep text-xs font-medium">0 videos</span>
+      </div>
+
+      <div id="admin-list" class="divide-y divide-stone-100">
+        <p class="text-xs text-stone-400 py-8 text-center">Loading entries...</p>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+    const ADMIN_PIN = '2026'; // Change this to your preferred PIN
+
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // PIN Gate Logic
+    if (sessionStorage.getItem('rc_admin_unlocked') === 'true') {
+      document.getElementById('pin-gate').classList.add('hidden');
+    }
+
+    document.getElementById('pin-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (document.getElementById('pin-input').value === ADMIN_PIN) {
+        sessionStorage.setItem('rc_admin_unlocked', 'true');
+        document.getElementById('pin-gate').classList.add('hidden');
+      } else {
+        document.getElementById('pin-error').classList.remove('hidden');
+      }
+    });
+
+    // Convert standard YouTube, Vimeo, or Google Drive URLs into embed URLs
+    function parseVideoLink(rawUrl) {
+      const url = rawUrl.trim();
+
+      // YouTube (watch?v=, youtu.be/, shorts/, embed/)
+      const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+      if (ytMatch) {
+        const id = ytMatch[1];
+        return {
+          embedUrl: `https://www.youtube.com/embed/${id}`,
+          autoThumb: `https://img.youtube.com/vi/${id}/hqdefault.jpg`
+        };
+      }
+
+      // Vimeo
+      const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+      if (vimeoMatch) {
+        return {
+          embedUrl: `https://player.vimeo.com/video/${vimeoMatch[1]}`,
+          autoThumb: ''
+        };
+      }
+
+      // Google Drive (/file/d/ID/view)
+      const driveMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (driveMatch) {
+        return {
+          embedUrl: `https://drive.google.com/file/d/${driveMatch[1]}/preview`,
+          autoThumb: ''
+        };
+      }
+
+      return { embedUrl: url, autoThumb: '' };
+    }
+
+    async function loadAdminList() {
+      const { data, error } = await supabaseClient
+        .from('greetings')
+        .select('*')
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: false });
+
+      const list = document.getElementById('admin-list');
+      if (error) {
+        list.innerHTML = `<p class="text-xs text-red-600 py-6 text-center">Error loading entries.</p>`;
+        return;
+      }
+
+      const items = data || [];
+      document.getElementById('total-badge').textContent = `${items.length} video${items.length === 1 ? '' : 's'}`;
+
+      if (!items.length) {
+        list.innerHTML = `<p class="text-xs text-stone-400 py-8 text-center">No greetings added yet.</p>`;
+        return;
+      }
+
+      list.innerHTML = items.map(item => `
+        <div class="py-3.5 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3 min-w-0">
+            <img src="${item.thumbnail_url || 'RC Monogram (2).jpg'}" alt="" class="w-14 h-10 rounded-lg object-cover bg-emerald-950 shrink-0" />
+            <div class="min-w-0">
+              <p class="text-sm font-medium text-emeraldDeep truncate">${item.guest_name}</p>
+              <p class="text-[11px] text-stone-500">${item.relation_group} &bull; Order: ${item.sort_order ?? 0}</p>
+            </div>
+          </div>
+          <button
+            onclick="deleteGreeting('${item.id}', '${item.guest_name.replace(/'/g, "\\'")}')"
+            class="text-xs text-red-600 hover:bg-red-50 px-3 py-1.5 rounded-lg transition shrink-0"
+          >
+            Delete
+          </button>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('add-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('save-btn');
+      const feedback = document.getElementById('form-feedback');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      const { embedUrl, autoThumb } = parseVideoLink(document.getElementById('video_url').value);
+      const customThumb = document.getElementById('thumbnail_url').value.trim();
+
+      const payload = {
+        guest_name: document.getElementById('guest_name').value.trim(),
+        relation_group: document.getElementById('relation_group').value,
+        sort_order: parseInt(document.getElementById('sort_order').value, 10) || 0,
+        video_embed_url: embedUrl,
+        thumbnail_url: customThumb || autoThumb || null,
+        short_note: document.getElementById('short_note').value.trim() || null
+      };
+
+      const { error } = await supabaseClient.from('greetings').insert([payload]);
+
+      if (error) {
+        feedback.textContent = 'Failed to add greeting. Check your Supabase table/keys.';
+        feedback.className = 'text-xs text-center text-red-600';
+      } else {
+        feedback.textContent = 'Greeting added to Renz & Charmae’s vault!';
+        feedback.className = 'text-xs text-center text-emeraldRich';
+        e.target.reset();
+        loadAdminList();
+      }
+      feedback.classList.remove('hidden');
+      btn.disabled = false;
+      btn.textContent = 'Add to Vault';
+    });
+
+    async function deleteGreeting(id, name) {
+      if (!confirm(`Remove "${name}" from the vault?`)) return;
+      const { error } = await supabaseClient.from('greetings').delete().eq('id', id);
+      if (error) {
+        alert('Could not delete. Make sure you ran the DELETE policy SQL in Supabase.');
+        return;
+      }
+      loadAdminList();
+    }
+
+    loadAdminList();
+  </script>
+</body>
+</html>
