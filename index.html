@@ -423,6 +423,12 @@
       if (e.key === 'Escape') closeModal();
     });
 
+    // Tap/click anywhere closes the video, except on the player itself (so its controls work) and the Download / Drive links
+    document.getElementById('greeting-modal').addEventListener('click', (e) => {
+      if (e.target.closest('#modal-video, #modal-video-file, #modal-download, #modal-open-drive')) return;
+      closeModal();
+    });
+
     // ---------- Background music ----------
     const MUSIC_OFF_KEY = 'rc_wedding_vault_music_off';
     const MUSIC_VOLUME = 0.18;        // normal background level
@@ -432,9 +438,12 @@
     function fadeMusicTo(target) {
       clearInterval(fadeTimer);
       fadeTimer = setInterval(() => {
-        const diff = target - bgMusic.volume;
+        const before = bgMusic.volume;
+        const diff = target - before;
         if (Math.abs(diff) < 0.01) { bgMusic.volume = target; clearInterval(fadeTimer); return; }
-        bgMusic.volume = Math.max(0, Math.min(1, bgMusic.volume + Math.sign(diff) * 0.02));
+        bgMusic.volume = Math.max(0, Math.min(1, before + Math.sign(diff) * 0.02));
+        // iOS Safari ignores volume changes; stop fading instead of looping forever
+        if (bgMusic.volume === before) clearInterval(fadeTimer);
       }, 60);
     }
     const bgMusic = document.getElementById('bg-music');
@@ -487,13 +496,33 @@
       ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, kick));
     }
 
+    // Mobile browsers often pause the background audio when a video starts.
+    // Nudge it back on whenever that happens (as long as the visitor hasn't turned music off).
+    function keepMusicPlaying() {
+      if (musicIsDisabled()) return;
+      if (!musicOn) { startMusic(); return; }
+      if (bgMusic.paused) bgMusic.play().catch(() => {});
+    }
+
     // Keep the music going under greeting videos, just quieter
     function pauseMusicForVideo() {
+      keepMusicPlaying();            // runs inside the tap, so mobile allows it
       if (musicOn) fadeMusicTo(MUSIC_DUCK_VOLUME);
+      // The video starting a moment later can knock the music out again, so re-check
+      [400, 1200, 2500].forEach(ms => setTimeout(() => {
+        if (!document.getElementById('greeting-modal').classList.contains('hidden')) keepMusicPlaying();
+      }, ms));
     }
     function resumeMusicAfterVideo() {
+      keepMusicPlaying();
       if (musicOn) fadeMusicTo(MUSIC_VOLUME);
     }
+
+    // If the OS pauses the music on its own (not via our button), resume it
+    bgMusic.addEventListener('pause', () => {
+      if (musicOn && !musicIsDisabled()) setTimeout(() => { if (musicOn && bgMusic.paused) bgMusic.play().catch(() => {}); }, 250);
+    });
+    document.getElementById('modal-video-file').addEventListener('playing', keepMusicPlaying);
 
     // ---------- Welcome screen ----------
     const ENTERED_KEY = 'rc_wedding_vault_entered';
