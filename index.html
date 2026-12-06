@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Renz &amp; Charmae's Wedding Vault</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Montserrat:wght@300;400;500&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            emeraldDeep: '#064E3B',
+            emeraldRich: '#047857',
+            emeraldSoft: '#ECFDF5',
+            vaultBg: '#F8FAF9',
+            vaultInk: '#102A22',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Montserrat', sans-serif;
+      background-color: #F8FAF9;
+      color: #102A22;
+    }
+    h1, h2, h3, .serif {
+      font-family: 'Cormorant Garamond', serif;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-emeraldDeep selection:text-white">
+
+  <!-- Minimal Top Bar -->
+  <header class="border-b border-emerald-900/10 bg-white/80 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-6 py-3.5 flex items-center justify-between">
+      <a href="#" class="flex items-center gap-3">
+        <img
+          src="RC Monogram (2).jpg"
+          alt="RC Monogram"
+          class="w-9 h-9 rounded-full object-cover border border-emerald-900/20 bg-emerald-950"
+        />
+        <span class="serif text-lg md:text-xl tracking-wide text-emeraldDeep font-medium">
+          Renz &amp; Charmae
+        </span>
+      </a>
+      <span class="text-[11px] uppercase tracking-[0.22em] text-emeraldRich font-medium">
+        Wedding Vault
+      </span>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="max-w-3xl mx-auto px-6 pt-14 pb-12 text-center">
+    <div class="w-28 h-28 md:w-32 md:h-32 mx-auto mb-6 rounded-full overflow-hidden border border-emerald-900/15 shadow-sm bg-emerald-950 flex items-center justify-center">
+      <img
+        src="RC Monogram (2).jpg"
+        alt="Renz and Charmae RC Monogram"
+        class="w-full h-full object-cover"
+      />
+    </div>
+
+    <p class="text-[11px] uppercase tracking-[0.28em] text-emeraldRich mb-3">
+      Unseen Guest Greetings
+    </p>
+    <h1 class="text-4xl md:text-6xl font-normal text-emeraldDeep tracking-tight mb-4">
+      Renz &amp; Charmae&rsquo;s Wedding Vault
+    </h1>
+    <p class="text-sm text-stone-600 font-light max-w-lg mx-auto leading-relaxed">
+      Captured behind the scenes from guests who couldn&rsquo;t wait to celebrate you—messages waiting to be opened for the very first time.
+    </p>
+
+    <!-- Vault Progress Pill -->
+    <div id="vault-progress" class="mt-7 inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-emeraldSoft border border-emerald-900/10 text-xs text-emeraldDeep">
+      <span class="w-2 h-2 rounded-full bg-emeraldRich"></span>
+      <span id="progress-text">Loading greetings...</span>
+    </div>
+  </section>
+
+  <!-- Search & Filter Controls -->
+  <section class="max-w-5xl mx-auto px-6 pb-8">
+    <div class="flex flex-col sm:flex-row gap-4 items-stretch sm:items-center justify-between border-y border-emerald-900/10 py-4">
+      <div class="flex flex-wrap gap-2" id="group-filters">
+        <button data-group="All" onclick="setGroup('All')" class="group-btn px-3.5 py-1.5 rounded-full text-xs bg-emeraldDeep text-white transition">
+          All
+        </button>
+        <button data-group="Family" onclick="setGroup('Family')" class="group-btn px-3.5 py-1.5 rounded-full text-xs text-stone-600 hover:bg-emeraldSoft hover:text-emeraldDeep transition">
+          Family
+        </button>
+        <button data-group="Friends" onclick="setGroup('Friends')" class="group-btn px-3.5 py-1.5 rounded-full text-xs text-stone-600 hover:bg-emeraldSoft hover:text-emeraldDeep transition">
+          Friends
+        </button>
+        <button data-group="Entourage" onclick="setGroup('Entourage')" class="group-btn px-3.5 py-1.5 rounded-full text-xs text-stone-600 hover:bg-emeraldSoft hover:text-emeraldDeep transition">
+          Entourage
+        </button>
+        <button data-group="Guests" onclick="setGroup('Guests')" class="group-btn px-3.5 py-1.5 rounded-full text-xs text-stone-600 hover:bg-emeraldSoft hover:text-emeraldDeep transition">
+          Guests
+        </button>
+      </div>
+
+      <div class="relative w-full sm:w-64">
+        <input
+          type="text"
+          id="search-input"
+          oninput="applyFilters()"
+          placeholder="Search guest name..."
+          class="w-full bg-white border border-emerald-900/15 rounded-full px-4 py-1.5 text-xs text-vaultInk placeholder:text-stone-400 focus:outline-none focus:border-emeraldRich"
+        />
+      </div>
+    </div>
+  </section>
+
+  <!-- Greetings Vault Grid -->
+  <main class="max-w-5xl mx-auto px-6 pb-20">
+    <div id="greetings-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
+      <div class="col-span-full text-center py-14 text-xs uppercase tracking-widest text-stone-400">
+        Opening the vault...
+      </div>
+    </div>
+  </main>
+
+  <!-- Video Modal -->
+  <div id="greeting-modal" class="fixed inset-0 z-50 bg-emerald-950/85 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="w-full max-w-3xl bg-white rounded-2xl overflow-hidden shadow-2xl border border-emerald-900/15">
+      <div class="px-5 py-3.5 flex items-center justify-between border-b border-stone-100">
+        <div>
+          <p id="modal-group" class="text-[10px] uppercase tracking-[0.2em] text-emeraldRich"></p>
+          <h3 id="modal-guest" class="serif text-2xl text-emeraldDeep"></h3>
+        </div>
+        <button onclick="closeModal()" class="text-xs uppercase tracking-widest text-stone-500 hover:text-emeraldDeep px-2 py-1">
+          Close
+        </button>
+      </div>
+      <div class="aspect-video bg-black w-full">
+        <iframe
+          id="modal-video"
+          class="w-full h-full"
+          src=""
+          frameborder="0"
+          allow="autoplay; fullscreen; picture-in-picture"
+          allowfullscreen
+        ></iframe>
+      </div>
+      <div id="modal-note-wrap" class="px-5 py-4 bg-vaultBg text-xs text-stone-600 font-light hidden">
+        <span id="modal-note"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimal Footer -->
+  <footer class="border-t border-emerald-900/10 py-8 text-center text-[11px] uppercase tracking-[0.2em] text-stone-400">
+    Renz &amp; Charmae&rsquo;s Wedding Vault
+  </footer>
+
+  <script>
+    const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const WATCHED_STORAGE_KEY = 'rc_wedding_vault_watched_v1';
+    let greetingsData = [];
+    let activeGroup = 'All';
+
+    function getWatchedIds() {
+      try {
+        return JSON.parse(localStorage.getItem(WATCHED_STORAGE_KEY) || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function markAsWatched(id) {
+      const watched = new Set(getWatchedIds());
+      watched.add(id);
+      localStorage.setItem(WATCHED_STORAGE_KEY, JSON.stringify([...watched]));
+      updateProgress();
+      applyFilters();
+    }
+
+    function updateProgress() {
+      const total = greetingsData.length;
+      const watchedCount = greetingsData.filter(g => getWatchedIds().includes(g.id)).length;
+      const el = document.getElementById('progress-text');
+      if (!total) {
+        el.textContent = '0 greetings in vault';
+        return;
+      }
+      el.textContent = `${watchedCount} of ${total} greetings opened`;
+    }
+
+    async function fetchGreetings() {
+      const { data, error } = await supabaseClient
+        .from('greetings')
+        .select('*')
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error(error);
+        document.getElementById('greetings-grid').innerHTML = `
+          <div class="col-span-full text-center py-12 text-xs text-red-600">
+            Could not load greetings. Please verify your Supabase URL and anon key.
+          </div>`;
+        return;
+      }
+
+      greetingsData = data || [];
+      updateProgress();
+      applyFilters();
+    }
+
+    function setGroup(group) {
+      activeGroup = group;
+      document.querySelectorAll('.group-btn').forEach(btn => {
+        const isSelected = btn.dataset.group === group;
+        btn.className = isSelected
+          ? 'group-btn px-3.5 py-1.5 rounded-full text-xs bg-emeraldDeep text-white transition'
+          : 'group-btn px-3.5 py-1.5 rounded-full text-xs text-stone-600 hover:bg-emeraldSoft hover:text-emeraldDeep transition';
+      });
+      applyFilters();
+    }
+
+    function applyFilters() {
+      const query = (document.getElementById('search-input').value || '').trim().toLowerCase();
+      const watchedIds = getWatchedIds();
+
+      const filtered = greetingsData.filter(item => {
+        const matchesGroup = activeGroup === 'All' || item.relation_group === activeGroup;
+        const matchesSearch = !query || (item.guest_name || '').toLowerCase().includes(query);
+        return matchesGroup && matchesSearch;
+      });
+
+      renderGreetings(filtered, watchedIds);
+    }
+
+    function renderGreetings(items, watchedIds) {
+      const grid = document.getElementById('greetings-grid');
+
+      if (!items.length) {
+        grid.innerHTML = `
+          <div class="col-span-full text-center py-14 text-xs text-stone-500">
+            No guest greetings match your current filter.
+          </div>`;
+        return;
+      }
+
+      grid.innerHTML = items.map(item => {
+        const isWatched = watchedIds.includes(item.id);
+        const safeThumb = item.thumbnail_url || 'RC Monogram (2).jpg';
+
+        return `
+          <article
+            onclick="openGreeting('${item.id}')"
+            class="group bg-white rounded-2xl overflow-hidden border border-emerald-900/10 hover:border-emeraldRich/40 shadow-2xs hover:shadow-md transition cursor-pointer flex flex-col"
+          >
+            <div class="relative aspect-video bg-emerald-950 overflow-hidden">
+              <img
+                src="${safeThumb}"
+                alt="${item.guest_name}"
+                class="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+              />
+              <div class="absolute inset-0 bg-emerald-950/25 group-hover:bg-emerald-950/40 transition flex items-center justify-center">
+                <div class="w-12 h-12 rounded-full bg-white/95 text-emeraldDeep flex items-center justify-center shadow-sm group-hover:scale-105 transition">
+                  <svg class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z"/>
+                  </svg>
+                </div>
+              </div>
+              <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider ${
+                isWatched
+                  ? 'bg-white/90 text-stone-600'
+                  : 'bg-emeraldDeep text-white'
+              }">
+                ${isWatched ? 'Opened' : 'Unopened'}
+              </span>
+            </div>
+
+            <div class="p-5 flex-1 flex flex-col justify-between">
+              <div>
+                <p class="text-[10px] uppercase tracking-[0.2em] text-emeraldRich mb-1">
+                  ${item.relation_group || 'Guest'}
+                </p>
+                <h2 class="serif text-2xl text-emeraldDeep leading-snug">
+                  ${item.guest_name}
+                </h2>
+                ${item.short_note ? `<p class="text-xs text-stone-500 font-light mt-2 line-clamp-2">${item.short_note}</p>` : ''}
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function openGreeting(id) {
+      const item = greetingsData.find(g => String(g.id) === String(id));
+      if (!item) return;
+
+      markAsWatched(item.id);
+
+      document.getElementById('modal-group').textContent = item.relation_group || 'Guest Greeting';
+      document.getElementById('modal-guest').textContent = item.guest_name;
+
+      const noteWrap = document.getElementById('modal-note-wrap');
+      const noteText = document.getElementById('modal-note');
+      if (item.short_note) {
+        noteText.textContent = item.short_note;
+        noteWrap.classList.remove('hidden');
+      } else {
+        noteWrap.classList.add('hidden');
+      }
+
+      const separator = item.video_embed_url.includes('?') ? '&' : '?';
+      document.getElementById('modal-video').src = `${item.video_embed_url}${separator}autoplay=1`;
+
+      const modal = document.getElementById('greeting-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('greeting-modal');
+      document.getElementById('modal-video').src = '';
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    fetchGreetings();
+  </script>
+</body>
+</html>
