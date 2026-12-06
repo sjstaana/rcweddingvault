@@ -42,7 +42,7 @@
     <div class="max-w-5xl mx-auto px-6 py-3.5 flex items-center justify-between">
       <a href="#" class="flex items-center gap-3">
         <img
-          src="RC Monogram (2).jpg"
+          src="RC Monogram (2).png"
           alt="RC Monogram"
           class="w-9 h-9 rounded-full object-cover border border-emerald-900/20 bg-emerald-950"
         />
@@ -60,7 +60,7 @@
   <section class="max-w-3xl mx-auto px-6 pt-14 pb-12 text-center">
     <div class="w-28 h-28 md:w-32 md:h-32 mx-auto mb-6 rounded-full overflow-hidden border border-emerald-900/15 shadow-sm bg-emerald-950 flex items-center justify-center">
       <img
-        src="RC Monogram (2).jpg"
+        src="RC Monogram (2).png"
         alt="Renz and Charmae RC Monogram"
         class="w-full h-full object-cover"
       />
@@ -126,7 +126,7 @@
   </main>
 
   <!-- Video Modal -->
-  <div id="greeting-modal" class="fixed inset-0 z-50 bg-emerald-950/85 backdrop-blur-xs hidden items-center justify-center p-4">
+  <div id="greeting-modal" class="fixed inset-0 z-50 bg-emerald-950/85 backdrop-blur-sm hidden items-center justify-center p-4">
     <div class="w-full max-w-3xl bg-white rounded-2xl overflow-hidden shadow-2xl border border-emerald-900/15">
       <div class="px-5 py-3.5 flex items-center justify-between border-b border-stone-100">
         <div>
@@ -146,6 +146,7 @@
           allow="autoplay; fullscreen; picture-in-picture"
           allowfullscreen
         ></iframe>
+        <video id="modal-video-file" class="w-full h-full hidden" controls playsinline></video>
       </div>
       <div id="modal-note-wrap" class="px-5 py-4 bg-vaultBg text-xs text-stone-600 font-light hidden">
         <span id="modal-note"></span>
@@ -252,12 +253,12 @@
 
       grid.innerHTML = items.map(item => {
         const isWatched = watchedIds.includes(item.id);
-        const safeThumb = item.thumbnail_url || 'RC Monogram (2).jpg';
+        const safeThumb = item.thumbnail_url || 'RC Monogram (2).png';
 
         return `
           <article
             onclick="openGreeting('${item.id}')"
-            class="group bg-white rounded-2xl overflow-hidden border border-emerald-900/10 hover:border-emeraldRich/40 shadow-2xs hover:shadow-md transition cursor-pointer flex flex-col"
+            class="group bg-white rounded-2xl overflow-hidden border border-emerald-900/10 hover:border-emeraldRich/40 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col"
           >
             <div class="relative aspect-video bg-emerald-950 overflow-hidden">
               <img
@@ -316,7 +317,22 @@
       }
 
       const separator = item.video_embed_url.includes('?') ? '&' : '?';
-      document.getElementById('modal-video').src = `${item.video_embed_url}${separator}autoplay=1`;
+      const iframeEl = document.getElementById('modal-video');
+      const fileEl = document.getElementById('modal-video-file');
+      const isFile = /\.(mp4|webm|mov|m4v|ogg)(\?|$)/i.test(item.video_embed_url) || item.video_embed_url.includes('/storage/v1/object/public/');
+      if (isFile) {
+        iframeEl.src = '';
+        iframeEl.classList.add('hidden');
+        fileEl.src = item.video_embed_url;
+        fileEl.classList.remove('hidden');
+        fileEl.play().catch(() => {});
+      } else {
+        fileEl.pause();
+        fileEl.removeAttribute('src');
+        fileEl.classList.add('hidden');
+        iframeEl.classList.remove('hidden');
+        iframeEl.src = `${item.video_embed_url}${separator}autoplay=1`;
+      }
 
       const modal = document.getElementById('greeting-modal');
       modal.classList.remove('hidden');
@@ -326,6 +342,10 @@
     function closeModal() {
       const modal = document.getElementById('greeting-modal');
       document.getElementById('modal-video').src = '';
+      const fileEl = document.getElementById('modal-video-file');
+      fileEl.pause();
+      fileEl.removeAttribute('src');
+      fileEl.load();
       modal.classList.add('hidden');
       modal.classList.remove('flex');
     }

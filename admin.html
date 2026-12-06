@@ -32,7 +32,7 @@
   <!-- Simple PIN Gate -->
   <div id="pin-gate" class="fixed inset-0 z-50 bg-emerald-950/95 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl p-8 max-w-sm w-full text-center shadow-xl">
-      <img src="RC Monogram (2).jpg" alt="RC Monogram" class="w-16 h-16 rounded-full mx-auto mb-4 object-cover bg-emerald-950" />
+      <img src="RC Monogram (2).png" alt="RC Monogram" class="w-16 h-16 rounded-full mx-auto mb-4 object-cover bg-emerald-950" />
       <h1 class="serif text-3xl text-emeraldDeep mb-1">Vault Admin</h1>
       <p class="text-xs text-stone-500 mb-5">Enter your studio PIN to manage guest greetings</p>
       <form id="pin-form" class="space-y-3">
@@ -55,7 +55,7 @@
   <header class="border-b border-emerald-900/10 bg-white">
     <div class="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
       <div class="flex items-center gap-3">
-        <img src="RC Monogram (2).jpg" alt="RC" class="w-8 h-8 rounded-full object-cover bg-emerald-950" />
+        <img src="RC Monogram (2).png" alt="RC" class="w-8 h-8 rounded-full object-cover bg-emerald-950" />
         <span class="serif text-xl text-emeraldDeep font-semibold">Vault Manager</span>
       </div>
       <a href="index.html" class="text-xs uppercase tracking-widest text-emeraldRich hover:underline">
@@ -67,7 +67,7 @@
   <main class="max-w-5xl mx-auto px-6 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8">
 
     <!-- Add Greeting Form -->
-    <section class="lg:col-span-5 bg-white p-6 rounded-2xl border border-emerald-900/10 shadow-2xs h-fit">
+    <section class="lg:col-span-5 bg-white p-6 rounded-2xl border border-emerald-900/10 shadow-sm h-fit">
       <h2 class="serif text-2xl text-emeraldDeep mb-1">Add Guest Greeting</h2>
       <p class="text-xs text-stone-500 mb-5">Paste a YouTube, Vimeo, or Drive video link.</p>
 
@@ -94,13 +94,18 @@
         </div>
 
         <div>
-          <label class="block text-[11px] uppercase tracking-wider text-stone-600 mb-1">Video Link *</label>
-          <input type="url" id="video_url" required placeholder="https://youtu.be/... or Vimeo link" class="w-full border border-stone-300 rounded-lg px-3.5 py-2 text-xs focus:outline-none focus:border-emeraldRich" />
+          <label class="block text-[11px] uppercase tracking-wider text-stone-600 mb-1">Upload Video File (max 50 MB)</label>
+          <input type="file" id="video_file" accept="video/*" class="w-full text-xs text-stone-600 file:mr-3 file:rounded-lg file:border-0 file:bg-emeraldSoft file:px-3 file:py-2 file:text-xs file:text-emeraldDeep" />
+          <p class="text-[10px] text-stone-400 mt-1">Or leave empty and paste a YouTube / Vimeo / Drive link below.</p>
+        </div>
+        <div>
+          <label class="block text-[11px] uppercase tracking-wider text-stone-600 mb-1">Video Link</label>
+          <input type="url" id="video_url" placeholder="https://youtu.be/... or Vimeo link" class="w-full border border-stone-300 rounded-lg px-3.5 py-2 text-xs focus:outline-none focus:border-emeraldRich" />
         </div>
 
         <div>
           <label class="block text-[11px] uppercase tracking-wider text-stone-600 mb-1">Custom Cover Image URL (Optional)</label>
-          <input type="url" id="thumbnail_url" placeholder="Auto-filled for YouTube links" class="w-full border border-stone-300 rounded-lg px-3.5 py-2 text-xs focus:outline-none focus:border-emeraldRich" />
+          <input type="url" id="thumbnail_url" placeholder="Leave empty to auto-generate" class="w-full border border-stone-300 rounded-lg px-3.5 py-2 text-xs focus:outline-none focus:border-emeraldRich" />
         </div>
 
         <div>
@@ -116,7 +121,7 @@
     </section>
 
     <!-- Existing Greetings List -->
-    <section class="lg:col-span-7 bg-white p-6 rounded-2xl border border-emerald-900/10 shadow-2xs">
+    <section class="lg:col-span-7 bg-white p-6 rounded-2xl border border-emerald-900/10 shadow-sm">
       <div class="flex items-center justify-between mb-5">
         <div>
           <h2 class="serif text-2xl text-emeraldDeep">Vault Entries</h2>
@@ -136,6 +141,9 @@
     const SUPABASE_URL = 'https://otquwvxubavdwdccpjhp.supabase.co/rest/v1/';
     const SUPABASE_ANON_KEY = 'sb_publishable_avfZHq77JKMhnH5RjBL3Zg_FahM4i2p';
     const ADMIN_PIN = '2026'; // Change this to your preferred PIN
+    const VIDEO_BUCKET = 'greeting-videos';
+    const MAX_VIDEO_MB = 50;
+    let adminItems = [];
 
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -182,11 +190,35 @@
       if (driveMatch) {
         return {
           embedUrl: `https://drive.google.com/file/d/${driveMatch[1]}/preview`,
-          autoThumb: ''
+          autoThumb: `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w640`
         };
       }
 
       return { embedUrl: url, autoThumb: '' };
+    }
+
+    // Grab a frame from a local video file and return it as a JPEG blob (null if the browser can't decode it)
+    function captureThumbnail(file) {
+      return new Promise((resolve) => {
+        const url = URL.createObjectURL(file);
+        const v = document.createElement('video');
+        v.muted = true; v.playsInline = true; v.preload = 'metadata'; v.src = url;
+        const done = (blob) => { URL.revokeObjectURL(url); resolve(blob); };
+        const timer = setTimeout(() => done(null), 15000);
+        v.onerror = () => { clearTimeout(timer); done(null); };
+        v.onloadedmetadata = () => { v.currentTime = Math.min(1, (v.duration || 1) / 2); };
+        v.onseeked = () => {
+          clearTimeout(timer);
+          const w = v.videoWidth, h = v.videoHeight;
+          if (!w || !h) return done(null);
+          const scale = Math.min(1, 640 / w);
+          const c = document.createElement('canvas');
+          c.width = Math.round(w * scale);
+          c.height = Math.round(h * scale);
+          c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+          c.toBlob((b) => done(b), 'image/jpeg', 0.8);
+        };
+      });
     }
 
     async function loadAdminList() {
@@ -203,6 +235,7 @@
       }
 
       const items = data || [];
+      adminItems = items;
       document.getElementById('total-badge').textContent = `${items.length} video${items.length === 1 ? '' : 's'}`;
 
       if (!items.length) {
@@ -213,14 +246,14 @@
       list.innerHTML = items.map(item => `
         <div class="py-3.5 flex items-center justify-between gap-4">
           <div class="flex items-center gap-3 min-w-0">
-            <img src="${item.thumbnail_url || 'RC Monogram (2).jpg'}" alt="" class="w-14 h-10 rounded-lg object-cover bg-emerald-950 shrink-0" />
+            <img src="${item.thumbnail_url || 'RC Monogram (2).png'}" alt="" class="w-14 h-10 rounded-lg object-cover bg-emerald-950 shrink-0" />
             <div class="min-w-0">
               <p class="text-sm font-medium text-emeraldDeep truncate">${item.guest_name}</p>
               <p class="text-[11px] text-stone-500">${item.relation_group} &bull; Order: ${item.sort_order ?? 0}</p>
             </div>
           </div>
           <button
-            onclick="deleteGreeting('${item.id}', '${item.guest_name.replace(/'/g, "\\'")}')"
+            onclick="deleteGreeting('${item.id}')"
             class="text-xs text-red-600 hover:bg-red-50 px-3 py-1.5 rounded-lg transition shrink-0"
           >
             Delete
@@ -236,7 +269,43 @@
       btn.disabled = true;
       btn.textContent = 'Saving...';
 
-      const { embedUrl, autoThumb } = parseVideoLink(document.getElementById('video_url').value);
+      const file = document.getElementById('video_file').files[0];
+      const linkVal = document.getElementById('video_url').value.trim();
+      const showErr = (m) => {
+        feedback.textContent = m;
+        feedback.className = 'text-xs text-center text-red-600';
+        feedback.classList.remove('hidden');
+        btn.disabled = false;
+        btn.textContent = 'Add to Vault';
+      };
+      if (!file && !linkVal) return showErr('Please upload a video or paste a link.');
+
+      let embedUrl, autoThumb = '';
+      if (file) {
+        if (file.size > MAX_VIDEO_MB * 1024 * 1024) return showErr(`File is over ${MAX_VIDEO_MB} MB. Please compress it first.`);
+        btn.textContent = 'Uploading video... please wait';
+        const ext = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const { error: upErr } = await supabaseClient.storage.from(VIDEO_BUCKET).upload(path, file, { contentType: file.type || 'video/mp4' });
+        if (upErr) return showErr('Upload failed: ' + upErr.message);
+        embedUrl = supabaseClient.storage.from(VIDEO_BUCKET).getPublicUrl(path).data.publicUrl;
+
+        btn.textContent = 'Creating cover image...';
+        const thumbBlob = await captureThumbnail(file);
+        if (thumbBlob) {
+          const tPath = `thumbs/${path.replace(/\.[^.]+$/, '')}.jpg`;
+          const { error: tErr } = await supabaseClient.storage.from(VIDEO_BUCKET).upload(tPath, thumbBlob, { contentType: 'image/jpeg' });
+          if (!tErr) autoThumb = supabaseClient.storage.from(VIDEO_BUCKET).getPublicUrl(tPath).data.publicUrl;
+        }
+      } else {
+        ({ embedUrl, autoThumb } = parseVideoLink(linkVal));
+        if (!autoThumb && /vimeo\.com/.test(linkVal)) {
+          try {
+            const r = await fetch('https://vimeo.com/api/oembed.json?url=' + encodeURIComponent(linkVal));
+            if (r.ok) autoThumb = (await r.json()).thumbnail_url || '';
+          } catch (_) {}
+        }
+      }
       const customThumb = document.getElementById('thumbnail_url').value.trim();
 
       const payload = {
@@ -264,9 +333,16 @@
       btn.textContent = 'Add to Vault';
     });
 
-    async function deleteGreeting(id, name) {
-      if (!confirm(`Remove "${name}" from the vault?`)) return;
+    async function deleteGreeting(id) {
+      const item = adminItems.find(g => String(g.id) === String(id));
+      if (!confirm(`Remove "${item ? item.guest_name : 'this greeting'}" from the vault?`)) return;
       const { error } = await supabaseClient.from('greetings').delete().eq('id', id);
+      if (!error && item) {
+        const toRemove = [item.video_embed_url, item.thumbnail_url]
+          .filter(u => (u || '').includes(`/${VIDEO_BUCKET}/`))
+          .map(u => decodeURIComponent(u.split(`/${VIDEO_BUCKET}/`)[1].split('?')[0]));
+        if (toRemove.length) await supabaseClient.storage.from(VIDEO_BUCKET).remove(toRemove);
+      }
       if (error) {
         alert('Could not delete. Make sure you ran the DELETE policy SQL in Supabase.');
         return;
