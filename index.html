@@ -432,7 +432,8 @@
     // ---------- Background music ----------
     const MUSIC_OFF_KEY = 'rc_wedding_vault_music_off';
     const MUSIC_VOLUME = 0.18;        // normal background level
-    const MUSIC_DUCK_VOLUME = 0.06;   // quieter level while a greeting video plays
+    const MUSIC_DUCK_VOLUME = 0.06;
+    const MUSIC_DUCK_VOLUME_IOS = 0.015; // much quieter under videos on iPhone (raise slightly if it's too quiet)   // quieter level while a greeting video plays
     let fadeTimer = null;
 
     // iPhones ignore audio.volume, so there we route the music through a Web Audio gain node instead
@@ -538,7 +539,7 @@
     // Keep the music going under greeting videos, just quieter
     function pauseMusicForVideo() {
       keepMusicPlaying();            // runs inside the tap, so mobile allows it
-      if (musicOn) fadeMusicTo(MUSIC_DUCK_VOLUME);
+      if (musicOn) fadeMusicTo(gainNode ? MUSIC_DUCK_VOLUME_IOS : MUSIC_DUCK_VOLUME);
       // The video starting a moment later can knock the music out again, so re-check
       [400, 1200, 2500].forEach(ms => setTimeout(() => {
         if (!document.getElementById('greeting-modal').classList.contains('hidden')) keepMusicPlaying();
