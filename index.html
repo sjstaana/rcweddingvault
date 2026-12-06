@@ -492,7 +492,7 @@
         setMusicLevel(0);
         resumeAudioContext();
         await bgMusic.play();
-        fadeMusicTo(MUSIC_VOLUME);
+        fadeMusicTo(currentTargetLevel());
       } catch (err) {
         if (err.name !== 'AbortError') { musicOn = false; updateMusicIcon(); }
       }
@@ -537,24 +537,31 @@
     }
 
     // Keep the music going under greeting videos, just quieter
+    let duckActive = false;
+    function currentTargetLevel() {
+      if (!duckActive) return MUSIC_VOLUME;
+      return gainNode ? MUSIC_DUCK_VOLUME_IOS : MUSIC_DUCK_VOLUME;
+    }
     function pauseMusicForVideo() {
+      duckActive = true;
       keepMusicPlaying();            // runs inside the tap, so mobile allows it
-      if (musicOn) fadeMusicTo(gainNode ? MUSIC_DUCK_VOLUME_IOS : MUSIC_DUCK_VOLUME);
-      // The video starting a moment later can knock the music out again, so re-check
-      [400, 1200, 2500].forEach(ms => setTimeout(() => {
-        if (!document.getElementById('greeting-modal').classList.contains('hidden')) keepMusicPlaying();
+      if (musicOn) fadeMusicTo(currentTargetLevel());
+      // The video starting a moment later can knock the music out or reset it, so re-check and re-apply the low level
+      [400, 1200, 2500, 5000].forEach(ms => setTimeout(() => {
+        if (duckActive) { keepMusicPlaying(); if (musicOn) fadeMusicTo(currentTargetLevel()); }
       }, ms));
     }
     function resumeMusicAfterVideo() {
+      duckActive = false;
       keepMusicPlaying();
-      if (musicOn) fadeMusicTo(MUSIC_VOLUME);
+      if (musicOn) fadeMusicTo(currentTargetLevel());
     }
 
     // If the OS pauses the music on its own (not via our button), resume it
     bgMusic.addEventListener('pause', () => {
       if (musicOn && !musicIsDisabled()) setTimeout(() => { if (musicOn && bgMusic.paused) bgMusic.play().catch(() => {}); }, 250);
     });
-    document.getElementById('modal-video-file').addEventListener('playing', keepMusicPlaying);
+    document.getElementById('modal-video-file').addEventListener('playing', () => { keepMusicPlaying(); if (duckActive && musicOn) fadeMusicTo(currentTargetLevel()); });
 
     // ---------- Welcome screen ----------
     const ENTERED_KEY = 'rc_wedding_vault_entered';
