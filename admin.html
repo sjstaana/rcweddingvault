@@ -116,6 +116,12 @@
         <button type="submit" id="save-btn" class="w-full bg-emeraldDeep text-white py-2.5 rounded-lg text-xs uppercase tracking-widest hover:bg-emeraldRich transition">
           Add to Vault
         </button>
+        <div id="upload-progress" class="hidden">
+          <div class="h-2 w-full rounded-full bg-emeraldSoft overflow-hidden">
+            <div id="upload-bar" class="h-full w-0 bg-emeraldRich transition-all duration-200"></div>
+          </div>
+          <p id="upload-text" class="mt-1.5 text-[11px] text-stone-500 text-center"></p>
+        </div>
         <p id="form-feedback" class="text-xs text-center hidden"></p>
       </form>
     </section>
@@ -138,8 +144,8 @@
   </main>
 
   <script>
-    const SUPABASE_URL = 'https://otquwvxubavdwdccpjhp.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_avfZHq77JKMhnH5RjBL3Zg_FahM4i2p';
+        const SUPABASE_URL = 'https://otquwvxubavdwdccpjhp.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_avfZHq77JKMhnH5RjBL3Zg_FahM4i2p'; 
     const ADMIN_PIN = '2026'; // Change this to your preferred PIN
     const VIDEO_BUCKET = 'greeting-videos';
     const MAX_VIDEO_MB = 50;
@@ -195,6 +201,31 @@
       }
 
       return { embedUrl: url, autoThumb: '' };
+    }
+
+    function warnLeave(e) { e.preventDefault(); e.returnValue = ''; }
+
+    function setProgress(pct, text) {
+      document.getElementById('upload-progress').classList.remove('hidden');
+      document.getElementById('upload-bar').style.width = pct + '%';
+      document.getElementById('upload-text').textContent = text;
+    }
+
+    // Upload with a real progress callback (supabase-js has none)
+    function uploadWithProgress(path, file, onProgress) {
+      return new Promise((resolve) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `${SUPABASE_URL}/storage/v1/object/${VIDEO_BUCKET}/${path}`);
+        if (SUPABASE_ANON_KEY.startsWith('eyJ')) xhr.setRequestHeader('Authorization', `Bearer ${SUPABASE_ANON_KEY}`);
+        xhr.setRequestHeader('apikey', SUPABASE_ANON_KEY);
+        xhr.setRequestHeader('Content-Type', file.type || 'video/mp4');
+        xhr.setRequestHeader('x-upsert', 'false');
+        xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded, e.total); };
+        xhr.onload = () => resolve(xhr.status >= 200 && xhr.status < 300 ? null : new Error(`Server replied ${xhr.status}: ${xhr.responseText}`));
+        xhr.onerror = () => resolve(new Error('Network error. Check your connection and try again.'));
+        xhr.onabort = () => resolve(new Error('Upload was cancelled.'));
+        xhr.send(file);
+      });
     }
 
     // Grab a frame from a local video file and return it as a JPEG blob (null if the browser can't decode it)
@@ -275,6 +306,8 @@
         feedback.textContent = m;
         feedback.className = 'text-xs text-center text-red-600';
         feedback.classList.remove('hidden');
+        document.getElementById('upload-progress').classList.add('hidden');
+        window.removeEventListener('beforeunload', warnLeave);
         btn.disabled = false;
         btn.textContent = 'Add to Vault';
       };
@@ -283,13 +316,29 @@
       let embedUrl, autoThumb = '';
       if (file) {
         if (file.size > MAX_VIDEO_MB * 1024 * 1024) return showErr(`File is over ${MAX_VIDEO_MB} MB. Please compress it first.`);
-        btn.textContent = 'Uploading video... please wait';
+        setProgress(0, 'Starting upload... keep this tab open');
+        window.addEventListener('beforeunload', warnLeave);
+        btn.textContent = 'Uploading...';
         const ext = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '');
         const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-        const { error: upErr } = await supabaseClient.storage.from(VIDEO_BUCKET).upload(path, file, { contentType: file.type || 'video/mp4' });
+        const upErr = await uploadWithProgress(path, file, (l, t) => {
+          const pct = Math.round((l / t) * 100);
+          setProgress(pct, `Uploading ${pct}% (${(l / 1048576).toFixed(1)} of ${(t / 1048576).toFixed(1)} MB). Keep this tab open.`);
+        });
+        window.removeEventListener('beforeunload', warnLeave);
         if (upErr) return showErr('Upload failed: ' + upErr.message);
+        setProgress(100, 'Upload complete. Verifying file...');
         embedUrl = supabaseClient.storage.from(VIDEO_BUCKET).getPublicUrl(path).data.publicUrl;
 
+        try {
+          const head = await fetch(embedUrl, { method: 'HEAD' });
+          const remoteSize = parseInt(head.headers.get('content-length') || '0', 10);
+          if (!head.ok || (remoteSize && remoteSize !== file.size)) {
+            await supabaseClient.storage.from(VIDEO_BUCKET).remove([path]);
+            return showErr('The uploaded file is incomplete or unreachable. Please try again.');
+          }
+        } catch (_) {}
+        setProgress(100, 'File verified. Creating cover image...');
         btn.textContent = 'Creating cover image...';
         const thumbBlob = await captureThumbnail(file);
         if (thumbBlob) {
@@ -326,6 +375,10 @@
         feedback.textContent = 'Greeting added to Renz & Charmae’s vault!';
         feedback.className = 'text-xs text-center text-emeraldRich';
         e.target.reset();
+        if (file) {
+          setProgress(100, 'Upload finished. Video saved to the vault.');
+          setTimeout(() => document.getElementById('upload-progress').classList.add('hidden'), 5000);
+        }
         loadAdminList();
       }
       feedback.classList.remove('hidden');
