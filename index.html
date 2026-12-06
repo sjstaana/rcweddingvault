@@ -147,9 +147,13 @@
           <p id="modal-group" class="text-[10px] uppercase tracking-[0.2em] text-emeraldRich"></p>
           <h3 id="modal-guest" class="serif text-2xl text-emeraldDeep"></h3>
         </div>
-        <button onclick="closeModal()" class="text-xs uppercase tracking-widest text-stone-500 hover:text-emeraldDeep px-2 py-1">
+        <div class="flex items-center gap-1">
+          <a id="modal-open-drive" href="#" target="_blank" rel="noopener" class="hidden text-xs uppercase tracking-widest text-emeraldRich hover:text-emeraldDeep px-2 py-1">Open in Drive</a>
+          <a id="modal-download" href="#" class="hidden text-xs uppercase tracking-widest text-emeraldRich hover:text-emeraldDeep px-2 py-1">Download</a>
+          <button onclick="closeModal()" class="text-xs uppercase tracking-widest text-stone-500 hover:text-emeraldDeep px-2 py-1">
           Close
         </button>
+        </div>
       </div>
       <div class="aspect-video bg-black w-full">
         <iframe
@@ -187,7 +191,7 @@
   </footer>
 
   <script>
-  const SUPABASE_URL = 'https://otquwvxubavdwdccpjhp.supabase.co';
+   const SUPABASE_URL = 'https://otquwvxubavdwdccpjhp.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_avfZHq77JKMhnH5RjBL3Zg_FahM4i2p';
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -290,8 +294,9 @@
             <div class="relative aspect-video bg-emerald-950 overflow-hidden">
               <img
                 src="${safeThumb}"
+                onerror="this.onerror=null;this.src='RC Monogram (2).png';this.className='w-full h-full object-contain p-6 bg-white'"
                 alt="${item.guest_name}"
-                class="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                class="w-full h-full ${item.thumbnail_url ? 'object-cover' : 'object-contain p-6 bg-white'} group-hover:scale-105 transition duration-500"
               />
               <div class="absolute inset-0 bg-emerald-950/25 group-hover:bg-emerald-950/40 transition flex items-center justify-center">
                 <div class="w-12 h-12 rounded-full bg-white/95 text-emeraldDeep flex items-center justify-center shadow-sm group-hover:scale-105 transition">
@@ -334,6 +339,7 @@
 
       document.getElementById('modal-group').textContent = item.relation_group || 'Guest Greeting';
       document.getElementById('modal-guest').textContent = item.guest_name;
+      setupDownload(item);
 
       const noteWrap = document.getElementById('modal-note-wrap');
       const noteText = document.getElementById('modal-note');
@@ -367,6 +373,40 @@
       modal.classList.add('flex');
     }
 
+    // Download works for uploaded videos and Google Drive files (YouTube/Vimeo can't be downloaded)
+    function setupDownload(item) {
+      const a = document.getElementById('modal-download');
+      const openDrive = document.getElementById('modal-open-drive');
+      openDrive.classList.add('hidden');
+      const url = item.video_embed_url || '';
+      const safeName = (item.guest_name || 'greeting').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'greeting';
+      let href = '';
+      let newTab = false;
+
+      if (url.includes('/storage/v1/object/public/')) {
+        const extMatch = url.split('?')[0].match(/\.([a-z0-9]+)$/i);
+        const ext = extMatch ? extMatch[1] : 'mp4';
+        href = `${url}${url.includes('?') ? '&' : '?'}download=${encodeURIComponent(`Renz-and-Charmae-${safeName}.${ext}`)}`;
+      } else {
+        const drive = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+        if (drive) {
+          href = `https://drive.google.com/uc?export=download&id=${drive[1]}`;
+          newTab = true;
+          openDrive.href = `https://drive.google.com/file/d/${drive[1]}/view`;
+          openDrive.classList.remove('hidden');
+        }
+      }
+
+      if (href) {
+        a.href = href;
+        if (newTab) { a.target = '_blank'; a.rel = 'noopener'; } else { a.removeAttribute('target'); }
+        a.classList.remove('hidden');
+      } else {
+        a.removeAttribute('href');
+        a.classList.add('hidden');
+      }
+    }
+
     function closeModal() {
       const modal = document.getElementById('greeting-modal');
       document.getElementById('modal-video').src = '';
@@ -385,7 +425,18 @@
 
     // ---------- Background music ----------
     const MUSIC_OFF_KEY = 'rc_wedding_vault_music_off';
-    const MUSIC_VOLUME = 0.18;
+    const MUSIC_VOLUME = 0.18;        // normal background level
+    const MUSIC_DUCK_VOLUME = 0.06;   // quieter level while a greeting video plays
+    let fadeTimer = null;
+
+    function fadeMusicTo(target) {
+      clearInterval(fadeTimer);
+      fadeTimer = setInterval(() => {
+        const diff = target - bgMusic.volume;
+        if (Math.abs(diff) < 0.01) { bgMusic.volume = target; clearInterval(fadeTimer); return; }
+        bgMusic.volume = Math.max(0, Math.min(1, bgMusic.volume + Math.sign(diff) * 0.02));
+      }, 60);
+    }
     const bgMusic = document.getElementById('bg-music');
     let musicOn = false;
     let resumeAfterVideo = false;
@@ -401,12 +452,7 @@
       try {
         bgMusic.volume = 0;
         await bgMusic.play();
-        let v = 0;
-        const fade = setInterval(() => {
-          v = Math.min(MUSIC_VOLUME, v + 0.03);
-          bgMusic.volume = v;
-          if (v >= MUSIC_VOLUME) clearInterval(fade);
-        }, 80);
+        fadeMusicTo(MUSIC_VOLUME);
       } catch (err) {
         if (err.name !== 'AbortError') { musicOn = false; updateMusicIcon(); }
       }
@@ -441,13 +487,12 @@
       ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, kick));
     }
 
-    // Pause the music while a greeting video is playing, then bring it back
+    // Keep the music going under greeting videos, just quieter
     function pauseMusicForVideo() {
-      resumeAfterVideo = musicOn;
-      if (musicOn) bgMusic.pause();
+      if (musicOn) fadeMusicTo(MUSIC_DUCK_VOLUME);
     }
     function resumeMusicAfterVideo() {
-      if (resumeAfterVideo) { resumeAfterVideo = false; startMusic(); }
+      if (musicOn) fadeMusicTo(MUSIC_VOLUME);
     }
 
     // ---------- Welcome screen ----------

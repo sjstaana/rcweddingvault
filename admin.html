@@ -143,8 +143,50 @@
 
   </main>
 
+  <!-- Edit Modal -->
+  <div id="edit-modal" class="fixed inset-0 z-40 bg-emerald-950/80 hidden items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+      <h2 class="serif text-2xl text-emeraldDeep mb-1">Edit Greeting</h2>
+      <p class="text-xs text-stone-500 mb-5">Update the details. The video itself stays the same.</p>
+      <form id="edit-form" class="space-y-4">
+        <div>
+          <label class="block text-[11px] uppercase tracking-wider text-stone-600 mb-1">Guest Name(s) *</label>
+          <input type="text" id="edit_guest_name" required class="w-full border border-stone-300 rounded-lg px-3.5 py-2 text-xs focus:outline-none focus:border-emeraldRich" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] uppercase tracking-wider text-stone-600 mb-1">Group</label>
+            <select id="edit_group" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:border-emeraldRich">
+              <option value="Family">Family</option>
+              <option value="Friends">Friends</option>
+              <option value="Entourage">Entourage</option>
+              <option value="Guests">Guests</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] uppercase tracking-wider text-stone-600 mb-1">Order #</label>
+            <input type="number" id="edit_order" class="w-full border border-stone-300 rounded-lg px-3.5 py-2 text-xs focus:outline-none focus:border-emeraldRich" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] uppercase tracking-wider text-stone-600 mb-1">Cover Image URL</label>
+          <input type="url" id="edit_thumb" placeholder="Leave empty for the monogram" class="w-full border border-stone-300 rounded-lg px-3.5 py-2 text-xs focus:outline-none focus:border-emeraldRich" />
+        </div>
+        <div>
+          <label class="block text-[11px] uppercase tracking-wider text-stone-600 mb-1">Short Note / Caption</label>
+          <textarea id="edit_note" rows="2" class="w-full border border-stone-300 rounded-lg px-3.5 py-2 text-xs focus:outline-none focus:border-emeraldRich"></textarea>
+        </div>
+        <div class="flex gap-3 pt-1">
+          <button type="button" onclick="closeEdit()" class="flex-1 border border-stone-300 text-stone-600 py-2.5 rounded-lg text-xs uppercase tracking-widest hover:bg-stone-50 transition">Cancel</button>
+          <button type="submit" id="edit-save" class="flex-1 bg-emeraldDeep text-white py-2.5 rounded-lg text-xs uppercase tracking-widest hover:bg-emeraldRich transition">Save Changes</button>
+        </div>
+        <p id="edit-feedback" class="text-xs text-center text-red-600 hidden"></p>
+      </form>
+    </div>
+  </div>
+
   <script>
-  const SUPABASE_URL = 'https://otquwvxubavdwdccpjhp.supabase.co';
+      const SUPABASE_URL = 'https://otquwvxubavdwdccpjhp.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_avfZHq77JKMhnH5RjBL3Zg_FahM4i2p';
     const ADMIN_PIN = '2026'; // Change this to your preferred PIN
     const VIDEO_BUCKET = 'greeting-videos';
@@ -283,12 +325,10 @@
               <p class="text-[11px] text-stone-500">${item.relation_group} &bull; Order: ${item.sort_order ?? 0}</p>
             </div>
           </div>
-          <button
-            onclick="deleteGreeting('${item.id}')"
-            class="text-xs text-red-600 hover:bg-red-50 px-3 py-1.5 rounded-lg transition shrink-0"
-          >
-            Delete
-          </button>
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="openEdit('${item.id}')" class="text-xs text-emeraldRich hover:bg-emeraldSoft px-3 py-1.5 rounded-lg transition">Edit</button>
+            <button onclick="deleteGreeting('${item.id}')" class="text-xs text-red-600 hover:bg-red-50 px-3 py-1.5 rounded-lg transition">Delete</button>
+          </div>
         </div>
       `).join('');
     }
@@ -404,6 +444,68 @@
       }
       loadAdminList();
     }
+
+    // ---------- Edit greeting ----------
+    let editingId = null;
+
+    function openEdit(id) {
+      const item = adminItems.find(g => String(g.id) === String(id));
+      if (!item) return;
+      editingId = item.id;
+      document.getElementById('edit_guest_name').value = item.guest_name || '';
+      document.getElementById('edit_group').value = item.relation_group || 'Guests';
+      document.getElementById('edit_order').value = item.sort_order ?? 0;
+      document.getElementById('edit_thumb').value = item.thumbnail_url || '';
+      document.getElementById('edit_note').value = item.short_note || '';
+      document.getElementById('edit-feedback').classList.add('hidden');
+      const m = document.getElementById('edit-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeEdit() {
+      const m = document.getElementById('edit-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+      editingId = null;
+    }
+
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeEdit(); });
+
+    document.getElementById('edit-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('edit-save');
+      const fb = document.getElementById('edit-feedback');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      const before = adminItems.find(g => String(g.id) === String(editingId));
+      const payload = {
+        guest_name: document.getElementById('edit_guest_name').value.trim(),
+        relation_group: document.getElementById('edit_group').value,
+        sort_order: parseInt(document.getElementById('edit_order').value, 10) || 0,
+        thumbnail_url: document.getElementById('edit_thumb').value.trim() || null,
+        short_note: document.getElementById('edit_note').value.trim() || null
+      };
+
+      const { data, error } = await supabaseClient.from('greetings').update(payload).eq('id', editingId).select();
+
+      if (error || !data || !data.length) {
+        fb.textContent = 'Could not save. Make sure you ran the UPDATE permission SQL in Supabase.';
+        fb.classList.remove('hidden');
+      } else {
+        // clean up the old auto-generated cover if it was replaced or cleared
+        const oldThumb = before && before.thumbnail_url;
+        if (oldThumb && oldThumb !== payload.thumbnail_url && oldThumb.includes(`/${VIDEO_BUCKET}/`)) {
+          const p = decodeURIComponent(oldThumb.split(`/${VIDEO_BUCKET}/`)[1].split('?')[0]);
+          await supabaseClient.storage.from(VIDEO_BUCKET).remove([p]);
+        }
+        closeEdit();
+        loadAdminList();
+      }
+      btn.disabled = false;
+      btn.textContent = 'Save Changes';
+    });
 
     loadAdminList();
   </script>
