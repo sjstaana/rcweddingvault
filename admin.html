@@ -144,8 +144,8 @@
   </main>
 
   <script>
-        const SUPABASE_URL = 'https://otquwvxubavdwdccpjhp.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_avfZHq77JKMhnH5RjBL3Zg_FahM4i2p'; 
+  const SUPABASE_URL = 'https://otquwvxubavdwdccpjhp.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_avfZHq77JKMhnH5RjBL3Zg_FahM4i2p';
     const ADMIN_PIN = '2026'; // Change this to your preferred PIN
     const VIDEO_BUCKET = 'greeting-videos';
     const MAX_VIDEO_MB = 50;
@@ -316,6 +316,9 @@
       let embedUrl, autoThumb = '';
       if (file) {
         if (file.size > MAX_VIDEO_MB * 1024 * 1024) return showErr(`File is over ${MAX_VIDEO_MB} MB. Please compress it first.`);
+        btn.textContent = 'Checking video format...';
+        const thumbBlob = await captureThumbnail(file);
+        if (!thumbBlob) return showErr("This browser can't play this video (usually an iPhone/HEVC format). Please convert it to H.264 MP4 with HandBrake, then try again.");
         setProgress(0, 'Starting upload... keep this tab open');
         window.addEventListener('beforeunload', warnLeave);
         btn.textContent = 'Uploading...';
@@ -340,7 +343,6 @@
         } catch (_) {}
         setProgress(100, 'File verified. Creating cover image...');
         btn.textContent = 'Creating cover image...';
-        const thumbBlob = await captureThumbnail(file);
         if (thumbBlob) {
           const tPath = `thumbs/${path.replace(/\.[^.]+$/, '')}.jpg`;
           const { error: tErr } = await supabaseClient.storage.from(VIDEO_BUCKET).upload(tPath, thumbBlob, { contentType: 'image/jpeg' });
